@@ -108,7 +108,7 @@ def parse_disclosure(html: str, disclosure_id: int) -> dict:
                     cells = row.select("td.taxonomy-context-value")
                     value = cells[0].select_one("[title]") if cells else None
                     previous = cells[1].select_one("[title]") if len(cells) > 1 else None
-                    role = row["class"][0].split("-row-")[0]
+                    role = next(cls for cls in row["class"] if "-row-" in cls).split("-row-")[0]
                     label = field.get_text(strip=True).split("|")[0] if field else None
                     if field and value:
                         blocks.append(

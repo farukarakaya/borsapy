@@ -63,7 +63,7 @@ class KapTests(unittest.TestCase):
                     '<td class="taxonomy-field-name">sales|</td>'
                     '<td class="taxonomy-context-value"><div title="80">80</div></td>'
                     "</tr>"
-                    '<tr class="general_role_310000-row-2 data-input-row">'
+                    '<tr class="typed-dimension-row general_role_310000-row-2 data-input-row">'
                     '<td class="taxonomy-field-name">ifrs-full_BasicEarningsLossPerShare|</td>'
                     '<td class="taxonomy-context-value"></td>'
                     "</tr>"
