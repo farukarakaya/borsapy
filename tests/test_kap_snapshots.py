@@ -63,7 +63,14 @@ class KapTests(unittest.TestCase):
                     '<td class="taxonomy-field-name">sales|</td>'
                     '<td class="taxonomy-context-value"><div title="80">80</div></td>'
                     "</tr>"
-                    '<tr class="typed-dimension-row general_role_310000-row-2 data-input-row">'
+                    '<tr class="general_role_310000-row-2 data-input-row">'
+                    '<td class="taxonomy-field-name">cost|</td>'
+                    '<td class="taxonomy-context-value">'
+                    '<div class="negatedLabel" title="-90">-90</div></td>'
+                    '<td class="taxonomy-context-value">'
+                    '<div class="negatedTerseLabel" title="40">40</div></td>'
+                    "</tr>"
+                    '<tr class="typed-dimension-row general_role_310000-row-3 data-input-row">'
                     '<td class="taxonomy-field-name">ifrs-full_BasicEarningsLossPerShare|</td>'
                     '<td class="taxonomy-context-value"></td>'
                     "</tr>"
@@ -104,12 +111,22 @@ class KapTests(unittest.TestCase):
             {
                 "type": "fact",
                 "role": "general_role_310000",
+                "label": "cost",
+                "value": "90",
+                "previous": "-40",
+            },
+        )
+        self.assertEqual(
+            result["content"][4],
+            {
+                "type": "fact",
+                "role": "general_role_310000",
                 "label": "ifrs-full_BasicEarningsLossPerShare",
                 "value": "0.92000000",
                 "previous": "1.00000000",
             },
         )
-        self.assertEqual(len(result["content"]), 5)
+        self.assertEqual(len(result["content"]), 6)
         self.assertEqual(result["content"][0]["value"], "2")
         self.assertEqual(
             result["attachments"][0]["url"], "https://www.kap.org.tr/tr/api/file/download/af12"

@@ -27,6 +27,16 @@ def _number(text):
         raise ValueError("Invalid KAP number") from None
 
 
+def _fact_value(element):
+    try:
+        number = Decimal(element["title"])
+    except InvalidOperation:
+        raise ValueError("Invalid KAP fact") from None
+    if any(cls.startswith("negated") for cls in element.get("class", [])):
+        number = -number
+    return str(number)
+
+
 class _Page:
     def __init__(self, html):
         self.data = "".join(json.loads(f'"{part}"') for part in _CHUNK.findall(html))
@@ -116,8 +126,8 @@ def parse_disclosure(html: str, disclosure_id: int) -> dict:
                                 "type": "fact",
                                 "role": role,
                                 "label": label,
-                                "value": value["title"],
-                                "previous": previous["title"] if previous else None,
+                                "value": _fact_value(value),
+                                "previous": _fact_value(previous) if previous else None,
                             }
                         )
                         pending = None
