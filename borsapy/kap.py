@@ -4,6 +4,7 @@
 import json
 import re
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
@@ -14,6 +15,16 @@ from borsapy.exceptions import APIError, DataNotAvailableError, RateLimitError
 _CHUNK = re.compile(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)', re.S)
 _ZONE = ZoneInfo("Europe/Istanbul")
 _ROOT = "https://www.kap.org.tr/tr"
+
+
+def _number(text):
+    text = text.strip()
+    if not text:
+        return None
+    try:
+        return str(Decimal(text.replace(".", "").replace(",", ".")))
+    except InvalidOperation:
+        raise ValueError("Invalid KAP number") from None
 
 
 class _Page:
@@ -89,6 +100,7 @@ def parse_disclosure(html: str, disclosure_id: int) -> dict:
                 '.content-en, [style*="display: none"], [style*="display:none"]'
             ):
                 hidden.decompose()
+            pending = None
             for row in soup.find_all("tr"):
                 # Context order matters. A missing current value must never pick up last year.
                 if "data-input-row" in row.get("class", []):
@@ -96,19 +108,44 @@ def parse_disclosure(html: str, disclosure_id: int) -> dict:
                     cells = row.select("td.taxonomy-context-value")
                     value = cells[0].select_one("[title]") if cells else None
                     previous = cells[1].select_one("[title]") if len(cells) > 1 else None
+                    role = row["class"][0].split("-row-")[0]
+                    label = field.get_text(strip=True).split("|")[0] if field else None
                     if field and value:
                         blocks.append(
                             {
                                 "type": "fact",
-                                "role": row["class"][0].split("-row-")[0],
-                                "label": field.get_text(strip=True).split("|")[0],
+                                "role": role,
+                                "label": label,
                                 "value": value["title"],
                                 "previous": previous["title"] if previous else None,
                             }
                         )
+                        pending = None
+                    elif field:
+                        # Typed-dimension facts keep their values in the following new-type-row.
+                        pending = (role, label)
+                    else:
+                        pending = None
                     continue
                 if row.find_parent("tr", class_="data-input-row"):
                     continue
+                if pending and "new-type-row" in row.get("class", []):
+                    values = [
+                        _number(cell.get_text()) for cell in row.select("td.taxonomy-context-value")
+                    ]
+                    if values and values[0] is not None:
+                        blocks.append(
+                            {
+                                "type": "fact",
+                                "role": pending[0],
+                                "label": pending[1],
+                                "value": values[0],
+                                "previous": values[1] if len(values) > 1 else None,
+                            }
+                        )
+                    pending = None
+                    continue
+                pending = None
                 cells = [
                     cell.get_text(" ", strip=True)
                     for cell in row.find_all(["td", "th"], recursive=False)
