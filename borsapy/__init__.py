@@ -209,7 +209,7 @@ from borsapy.ticker import Ticker
 from borsapy.twitter import search_tweets
 from borsapy.viop import VIOP
 
-__version__ = "0.11.0+qua.3"
+__version__ = "0.11.0+qua.4"
 __author__ = "Said Surucu"
 
 __all__ = [

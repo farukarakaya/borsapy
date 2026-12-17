@@ -93,8 +93,9 @@ def parse_disclosure(html: str, disclosure_id: int) -> dict:
                 # Context order matters. A missing current value must never pick up last year.
                 if "data-input-row" in row.get("class", []):
                     field = row.select_one(".taxonomy-field-name")
-                    current = row.select_one("td.taxonomy-context-value")
-                    value = current.select_one("[title]") if current else None
+                    cells = row.select("td.taxonomy-context-value")
+                    value = cells[0].select_one("[title]") if cells else None
+                    previous = cells[1].select_one("[title]") if len(cells) > 1 else None
                     if field and value:
                         blocks.append(
                             {
@@ -102,6 +103,7 @@ def parse_disclosure(html: str, disclosure_id: int) -> dict:
                                 "role": row["class"][0].split("-row-")[0],
                                 "label": field.get_text(strip=True).split("|")[0],
                                 "value": value["title"],
+                                "previous": previous["title"] if previous else None,
                             }
                         )
                     continue
