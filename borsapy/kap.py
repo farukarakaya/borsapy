@@ -80,6 +80,8 @@ def parse_disclosure(html: str, disclosure_id: int) -> dict:
         if item["id"] != disclosure_id:
             raise ValueError("Wrong ID")
         item["related_id"] = disclosure["disclosureDetail"].get("relatedDisclosureIndex")
+        item["year"] = disclosure["disclosureBasic"].get("year")
+        item["quarter"] = disclosure["disclosureBasic"].get("donem")
         blocks = []
         for ref in page.field("disclosureBody", "["):
             soup = BeautifulSoup(page.text(ref), "html.parser")
@@ -88,6 +90,23 @@ def parse_disclosure(html: str, disclosure_id: int) -> dict:
             ):
                 hidden.decompose()
             for row in soup.find_all("tr"):
+                # Context order matters. A missing current value must never pick up last year.
+                if "data-input-row" in row.get("class", []):
+                    field = row.select_one(".taxonomy-field-name")
+                    current = row.select_one("td.taxonomy-context-value")
+                    value = current.select_one("[title]") if current else None
+                    if field and value:
+                        blocks.append(
+                            {
+                                "type": "fact",
+                                "role": row["class"][0].split("-row-")[0],
+                                "label": field.get_text(strip=True).split("|")[0],
+                                "value": value["title"],
+                            }
+                        )
+                    continue
+                if row.find_parent("tr", class_="data-input-row"):
+                    continue
                 cells = [
                     cell.get_text(" ", strip=True)
                     for cell in row.find_all(["td", "th"], recursive=False)

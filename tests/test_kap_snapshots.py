@@ -52,12 +52,23 @@ class KapTests(unittest.TestCase):
                     "disclosureBasic": item,
                     "disclosureDetail": {"relatedDisclosureIndex": 4},
                 },
-                "disclosureBody": ["<table><tr><td>A</td><td>2</td></tr></table>"],
+                "disclosureBody": [
+                    "<table><tr><td>A</td><td>2</td></tr>"
+                    '<tr class="general_role_210015-row-1 data-input-row">'
+                    '<td class="taxonomy-field-name">cash|</td>'
+                    '<td class="taxonomy-context-value"><div title="125">125</div></td>'
+                    '<td class="taxonomy-context-value"><div title="112">112</div></td>'
+                    "</tr></table>"
+                ],
                 "attachments": [{"objId": "af12", "fileName": "filing.pdf"}],
             }
         )
         result = parse_disclosure(html, 5)
         self.assertEqual(result["related_id"], 4)
+        self.assertEqual(
+            result["content"][1],
+            {"type": "fact", "role": "general_role_210015", "label": "cash", "value": "125"},
+        )
         self.assertEqual(result["content"][0]["value"], "2")
         self.assertEqual(
             result["attachments"][0]["url"], "https://www.kap.org.tr/tr/api/file/download/af12"
