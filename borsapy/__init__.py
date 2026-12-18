@@ -161,7 +161,15 @@ from borsapy.fund import Fund, compare_funds, management_fees, screen_funds, sea
 from borsapy.fx import FX, banks, metal_institutions
 from borsapy.index import Index, all_indices, index, indices
 from borsapy.inflation import Inflation
-from borsapy.kap import kap_attachments, kap_disclosure, kap_disclosures
+from borsapy.kap import (
+    kap_attachments,
+    kap_company_reports,
+    kap_disclosure,
+    kap_disclosures,
+    kap_financial_reports,
+    kap_search,
+    kap_subjects,
+)
 from borsapy.market import companies, search_companies
 from borsapy.multi import Tickers, download
 from borsapy.portfolio import Portfolio
@@ -209,13 +217,17 @@ from borsapy.ticker import Ticker
 from borsapy.twitter import search_tweets
 from borsapy.viop import VIOP
 
-__version__ = "0.11.0+qua.7"
+__version__ = "0.11.0+qua.8"
 __author__ = "Said Surucu"
 
 __all__ = [
     "kap_disclosures",
     "kap_disclosure",
     "kap_attachments",
+    "kap_subjects",
+    "kap_search",
+    "kap_financial_reports",
+    "kap_company_reports",
     # Main classes
     "Ticker",
     "Tickers",

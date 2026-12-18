@@ -4,7 +4,13 @@ import unittest
 from unittest.mock import Mock, patch
 
 import borsapy as bp
-from borsapy.kap import parse_company, parse_disclosure
+from borsapy.kap import (
+    parse_company,
+    parse_company_reports,
+    parse_disclosure,
+    parse_member_disclosures,
+    parse_subjects,
+)
 
 
 def page(data):
@@ -137,3 +143,210 @@ class KapTests(unittest.TestCase):
             parse_disclosure(html, 4)
         with self.assertRaises(bp.DataNotAvailableError):
             parse_company("<html></html>")
+
+    def test_bank_tp_yp_toplam_balance_sheet_uses_total_columns(self):
+        item = basic(10)
+        item.update(publishDate="2024.10.30 18:10:17", disclosureType="FR")
+        html = page(
+            {
+                "disclosure": {
+                    "disclosureBasic": item,
+                    "disclosureDetail": {"relatedDisclosureIndex": None},
+                },
+                "disclosureBody": [
+                    "<table>"
+                    "<tr><td></td><td>Dipnot</td><td>Cari Dönem 30.09.2024</td>"
+                    "<td>Önceki Dönem 31.12.2023</td></tr>"
+                    "<tr><td></td><td>TP</td><td>YP</td><td>Toplam</td>"
+                    "<td>TP</td><td>YP</td><td>Toplam</td></tr>"
+                    '<tr class="banks_role_210011-row-82 data-input-row">'
+                    '<td class="taxonomy-field-name">ifrs-full_Equity|</td>'
+                    '<td class="taxonomy-context-value"><div title="301886568">301.886.568</div></td>'
+                    '<td class="taxonomy-context-value"><div title="2115096">2.115.096</div></td>'
+                    '<td class="taxonomy-context-value"><div title="304001664">304.001.664</div></td>'
+                    '<td class="taxonomy-context-value"><div title="243912127">243.912.127</div></td>'
+                    '<td class="taxonomy-context-value"><div title="1709391">1.709.391</div></td>'
+                    '<td class="taxonomy-context-value"><div title="245621518">245.621.518</div></td>'
+                    "</tr></table>",
+                    "<table>"
+                    '<tr class="banks_role_310017-row-2 data-input-row">'
+                    '<td class="taxonomy-field-name">ifrs-full_ProfitLoss|</td>'
+                    '<td class="taxonomy-context-value"><div title="66950363">66.950.363</div></td>'
+                    '<td class="taxonomy-context-value"><div title="57583994">57.583.994</div></td>'
+                    "</tr></table>",
+                ],
+                "attachments": [{"objId": "bank1", "fileName": "bank.pdf"}],
+            }
+        )
+        result = parse_disclosure(html, 10)
+        facts = [b for b in result["content"] if b["type"] == "fact"]
+        self.assertEqual(
+            facts[0],
+            {
+                "type": "fact",
+                "role": "banks_role_210011",
+                "label": "ifrs-full_Equity",
+                "value": "304001664",
+                "previous": "245621518",
+            },
+        )
+        self.assertEqual(
+            facts[1],
+            {
+                "type": "fact",
+                "role": "banks_role_310017",
+                "label": "ifrs-full_ProfitLoss",
+                "value": "66950363",
+                "previous": "57583994",
+            },
+        )
+
+    @patch("borsapy.kap.get_kap_provider")
+    def test_subjects_catalog_and_caching(self, provider):
+        provider.return_value.CACHE_DURATION = 86400
+        provider.return_value._subjects_cache = None
+        provider.return_value._subjects_cache_time = 0.0
+        html = page(
+            {
+                "disclosureTopic": [
+                    {
+                        "disclosureClass": "FR",
+                        "subject": "Finansal Rapor",
+                        "subjectOid": "4028328c594bfdca01594c0af9aa0057",
+                    },
+                    {
+                        "disclosureClass": "DG",
+                        "subject": "Değerleme Raporu ",
+                        "subjectOid": "8aca490d4f303c4d014f308187f200ab",
+                    },
+                ]
+            }
+        )
+        provider.return_value._client.get.return_value = Mock(status_code=200, text=html)
+        all_rows = bp.kap_subjects()
+        fr_rows = bp.kap_subjects("FR")
+        self.assertEqual(len(all_rows), 2)
+        self.assertEqual(all_rows[1]["subject"], "Değerleme Raporu")
+        self.assertEqual(len(fr_rows), 1)
+        self.assertEqual(fr_rows[0]["subject_oid"], "4028328c594bfdca01594c0af9aa0057")
+        provider.return_value._client.get.assert_called_once()
+        with self.assertRaises(ValueError):
+            bp.kap_subjects("INVALID")
+        with self.assertRaises(bp.DataNotAvailableError):
+            parse_subjects("<html></html>")
+
+    @patch("borsapy.kap.get_kap_provider")
+    def test_historical_financial_reports_chunks_years_and_preserves_corrections(self, provider):
+        provider.return_value.get_member_oid.return_value = "oid-ntgaz"
+
+        def fake_post(url, json=None, headers=None, timeout=None):
+            if json["fromDate"] <= "2024-10-31" <= json["toDate"]:
+                payload = [
+                    {
+                        "disclosureIndex": 1352326,
+                        "publishDate": "31.10.2024 18:18:37",
+                        "subject": "Finansal Rapor",
+                        "disclosureType": "FR",
+                        "disclosureClass": "FR",
+                        "stockCodes": "NTGAZ",
+                        "relatedStocks": None,
+                        "modifyStatus": "DUZENLENEN",
+                        "summary": "Düzeltme",
+                        "attachmentCount": 1,
+                        "year": 2024,
+                        "period": 3,
+                    },
+                    {
+                        "disclosureIndex": 1351689,
+                        "publishDate": "30.10.2024 18:19:17",
+                        "subject": "Finansal Rapor",
+                        "disclosureType": "FR",
+                        "disclosureClass": "FR",
+                        "stockCodes": "NTGAZ",
+                        "relatedStocks": None,
+                        "modifyStatus": "DUZELTILEN",
+                        "summary": "",
+                        "attachmentCount": 1,
+                        "year": 2024,
+                        "period": 3,
+                    },
+                ]
+            elif json["fromDate"] <= "2026-11-03" <= json["toDate"]:
+                payload = [
+                    {
+                        "disclosureIndex": 1691844,
+                        "publishDate": "03.11.2026 18:20:43",
+                        "subject": "Finansal Rapor",
+                        "disclosureType": "FR",
+                        "disclosureClass": "FR",
+                        "stockCodes": "NTGAZ",
+                        "relatedStocks": None,
+                        "modifyStatus": None,
+                        "summary": "",
+                        "attachmentCount": 1,
+                        "year": 2026,
+                        "period": 3,
+                    }
+                ]
+            else:
+                payload = []
+            return Mock(status_code=200, text=json_mod.dumps(payload))
+
+        json_mod = json
+        provider.return_value._client.post.side_effect = fake_post
+        rows = bp.kap_financial_reports("NTGAZ.IS", start="2024-01-01", end="2026-12-18")
+        # Multi-year span chunks into <= 365-day byCriteria slices and preserves original + correction.
+        self.assertEqual(provider.return_value._client.post.call_count, 3)
+        self.assertEqual([r["id"] for r in rows], [1691844, 1352326, 1351689])
+        self.assertEqual([r["change"] for r in rows], [None, "DUZENLENEN", "DUZELTILEN"])
+        self.assertEqual(rows[1]["year"], 2024)
+        self.assertEqual(rows[1]["quarter"], 3)
+        with self.assertRaises(bp.DataNotAvailableError):
+            parse_member_disclosures("{}")
+
+    @patch("borsapy.kap.get_kap_provider")
+    def test_company_reports_archive_and_aliases(self, provider):
+        provider.return_value.get_member_oid.return_value = "oid-ntgaz"
+        payload = [
+            {
+                "disclosureBasic": {
+                    "disclosureIndex": 1691846,
+                    "publishDate": "03.11.2026 18:21:03",
+                    "title": "Faaliyet Raporu (Konsolide)",
+                    "disclosureClass": "FR",
+                    "disclosureType": "FR",
+                    "stockCode": "NTGAZ",
+                    "relatedStocks": None,
+                    "summary": "",
+                    "isChanged": None,
+                    "attachmentCount": 1,
+                    "year": 2026,
+                    "donem": 3,
+                    "period": "3AB",
+                    "isBlocked": False,
+                }
+            },
+            {
+                "disclosureBasic": {
+                    "disclosureIndex": 1600000,
+                    "publishDate": "01.01.2026 10:00:00",
+                    "title": "Blocked",
+                    "disclosureClass": "FR",
+                    "isBlocked": True,
+                }
+            },
+        ]
+        provider.return_value._client.get.return_value = Mock(
+            status_code=200, text=json.dumps(payload)
+        )
+        rows = bp.kap_company_reports("XIST:NTGAZ", "activity")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["id"], 1691846)
+        self.assertEqual(rows[0]["report_type"], "FAR")
+        self.assertEqual(rows[0]["period"], "3AB")
+        called_url = provider.return_value._client.get.call_args.args[0]
+        self.assertTrue(called_url.endswith("/api/company-detail/disclosures/FAR/oid-ntgaz"))
+        with self.assertRaises(ValueError):
+            bp.kap_company_reports("NTGAZ", "UNKNOWN")
+        with self.assertRaises(bp.DataNotAvailableError):
+            parse_company_reports("not-json", "FAR")
