@@ -73,6 +73,7 @@ class _Page:
             "id": key,
             "title": self.text(item["title"]),
             "type": item["disclosureClass"],
+            "disclosure_type": item.get("disclosureType"),
             "published_at": published.isoformat(),
             "symbols": sorted(symbols),
             "summary": self.text(item.get("summary") or ""),

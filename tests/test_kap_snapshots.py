@@ -45,6 +45,7 @@ class KapTests(unittest.TestCase):
 
     def test_detail_and_failures(self):
         item = basic(5)
+        item["disclosureType"] = "ODA"
         item.update(publishDate="2026.11.03 00:05:00", isChanged="DUZENLENEN")
         html = page(
             {
@@ -85,6 +86,7 @@ class KapTests(unittest.TestCase):
             }
         )
         result = parse_disclosure(html, 5)
+        self.assertEqual((result["type"], result["disclosure_type"]), ("FR", "ODA"))
         self.assertEqual(result["related_id"], 4)
         self.assertEqual(
             result["content"][1],
